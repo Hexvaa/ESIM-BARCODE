@@ -1,5 +1,5 @@
-export const DATA_OPTIONS = ['1GB', '2GB', '3GB', '5GB', '10GB', '20GB', '50GB']
-export const DURATION_OPTIONS = ['7 Hari', '15 Hari', '30 Hari']
+export const DATA_OPTIONS = ['500MB', '1GB', '2GB', '3GB', '5GB', '10GB', '20GB', '50GB']
+export const DURATION_OPTIONS = ['1 Hari', '3 Hari', '7 Hari', '15 Hari', '30 Hari', '60 Hari']
 export const REGION_OPTIONS = [
   '🌍 Afrika', '🌎 Amerika', '🌏 Asia', '🌐 Global', '🌍 Eropa', '🌏 Timur Tengah',
   '🇦🇫 Afghanistan', '🇿🇦 Afrika Selatan', '🇦🇱 Albania', '🇩🇿 Aljazair', '🇩🇪 Jerman',
