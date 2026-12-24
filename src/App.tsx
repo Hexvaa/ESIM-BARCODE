@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import { supabase, type Profile } from './lib/supabase'
+import { readQrFromFile } from './lib/qrImage'
 import { DATA_OPTIONS, DURATION_OPTIONS, REGION_OPTIONS } from './lib/regions'
 
 // ── types ──────────────────────────────────────────────────────────────────
@@ -779,6 +780,36 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
   const [customDomain, setCustomDomain] = useState<string>(() => localStorage.getItem('esim_domain') || '')
   const [showDomain, setShowDomain] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const qrFilesRef = useRef<HTMLInputElement>(null)
+  const [scanning, setScanning] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const [scanReport, setScanReport] = useState('')
+
+  // Read QR codes from many images and append every LPA found to the textarea.
+  const handleQrImages = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    if (images.length === 0) return
+    setScanning(true); setScanReport(''); setError('')
+    const found: string[] = []
+    let failed = 0
+    for (const f of images) {
+      try {
+        const text = await readQrFromFile(f)
+        const lpas = text ? extractLPAsFromText(text) : []
+        if (lpas.length > 0) found.push(...lpas)
+        else failed++
+      } catch { failed++ }
+    }
+    setInput((prev) => {
+      const existing = new Set(extractLPAsFromText(prev).map((x) => x.toUpperCase()))
+      const fresh = found.filter((x, i) => !existing.has(x.toUpperCase()) && found.findIndex((y) => y.toUpperCase() === x.toUpperCase()) === i)
+      const base = prev.trim()
+      return fresh.length ? (base ? base + '\n' : '') + fresh.join('\n') : prev
+    })
+    setScanReport(`${images.length} gambar dibaca: ${images.length - failed} berhasil${failed ? `, ${failed} tidak ada QR eSIM yang terbaca` : ''}`)
+    if (found.length > 0) showToast(`${found.length} LPA dari gambar`)
+    setScanning(false)
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -855,6 +886,8 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                   <textarea value={input} rows={4}
                     onChange={(e) => { setInput(unwrapCarddata(e.target.value)); setError('') }}
                     onPaste={(e) => {
+                      const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
+                      if (imgs.length > 0) { e.preventDefault(); handleQrImages(imgs); return }
                       e.preventDefault()
                       const pasted = e.clipboardData.getData('text')
                       const found = extractLPAsFromText(pasted)
@@ -874,6 +907,23 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                   )}
                 </div>
                 {error && <span style={{ fontSize: 12, color: t.error }}>{error}</span>}
+                <div
+                  onClick={() => qrFilesRef.current?.click()}
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragOver(false); handleQrImages(Array.from(e.dataTransfer.files)) }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: `1.5px dashed ${dragOver ? t.teal : t.border}`, background: dragOver ? t.tealDim : t.tealFaint, borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s' }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: t.tealDim, color: t.teal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Svg size={18}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></Svg>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{scanning ? 'Membaca QR dari gambar...' : 'Ambil LPA dari gambar QR'}</div>
+                    <div style={{ fontSize: 11, color: t.muted }}>Pilih banyak gambar sekaligus, seret ke sini, atau tempel (Ctrl+V) di kotak LPA</div>
+                  </div>
+                </div>
+                <input ref={qrFilesRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+                  onChange={(e) => { handleQrImages(Array.from(e.target.files || [])); e.target.value = '' }} />
+                {scanReport && <span style={{ fontSize: 11.5, color: t.muted }}>{scanReport}</span>}
               </div>
 
               <PackageSelector data={pkgData} setData={setPkgData} duration={pkgDuration} setDuration={setPkgDuration} region={pkgRegion} setRegion={setPkgRegion} t={t} />
