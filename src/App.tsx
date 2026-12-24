@@ -526,7 +526,7 @@ function ESIMCard({ esim, logoUrl, index, t, customDomain, userId, logoShareUrl,
 function PrimaryBtn({ t, disabled, onClick, children, style }: { t: Theme; disabled?: boolean; onClick: () => void; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <HBtn onClick={onClick} disabled={disabled}
-      style={{ padding: 14, background: disabled ? t.tealDim : t.tealGrad, color: disabled ? t.dim : t.onTeal, border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer', transition: 'all 0.2s', boxShadow: disabled ? 'none' : `0 6px 20px ${t.teal}40`, ...style }}
+      style={{ padding: 14, background: disabled ? t.tealDim : t.tealGrad, color: disabled ? t.muted : t.onTeal, border: disabled ? `1px solid ${t.border}` : '1px solid transparent', borderRadius: 14, fontSize: 15, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer', transition: 'all 0.2s', boxShadow: disabled ? 'none' : `0 6px 20px ${t.teal}40`, ...style }}
       hover={{ filter: 'brightness(1.07)', transform: 'translateY(-1px)' }}>
       {children}
     </HBtn>
@@ -743,6 +743,7 @@ function LogoLinkSaver({ logoShareUrl, setLogoShareUrl, setLogoUrl, userId, t }:
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px', background: t.tealFaint, border: `1.5px solid ${saved ? t.teal : t.borderSub}`, borderRadius: 14 }}>
       <label style={labelStyle(t)}>Link Logo Toko</label>
+      <span style={{ fontSize: 11, color: t.muted, lineHeight: 1.5, marginTop: -4 }}>Dipakai di link share, jadi logo ikut tampil di HP pelanggan. Isi ini kalau link akan dibagikan.</span>
       {draft && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: t.inputBg, borderRadius: 10, border: `1px solid ${t.borderSub}` }}>
           <img src={draft} alt="preview" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: 6, background: '#fff' }} onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
@@ -761,6 +762,9 @@ function LogoLinkSaver({ logoShareUrl, setLogoShareUrl, setLogoUrl, userId, t }:
 }
 
 // ── Generator view (admin & member) ────────────────────────────────────────
+// Touch devices have no Ctrl+V or drag and drop, so hints differ.
+const COARSE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+
 function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, isAdmin = false, onSwitchToMembers }: {
   t: Theme; themeMode: ThemeMode; setThemeMode: (m: ThemeMode) => void; onLogout: () => void; username: string; userId?: string; isAdmin?: boolean; onSwitchToMembers?: () => void
 }) {
@@ -839,6 +843,38 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
     else if (fresh.length) showToast(`${fresh.length} LPA ${source} ditambahkan`)
   }
 
+  const pasteText = (pasted: string) => {
+    const found = extractLPAsFromText(pasted)
+    if (found.length > 0) { addLpas(found, 'terdeteksi'); return }
+    if (!pasted.trim()) { showToast('Clipboard kosong', true); return }
+    const add = unwrapCarddata(pasted)
+    const prev = inputRef.current.trim()
+    setInput(prev ? prev + '\n' + add : add); setError('')
+  }
+
+  // One-tap paste for phones: reads images (QR screenshots) or text from the clipboard.
+  const pasteFromClipboard = async () => {
+    try {
+      if (navigator.clipboard?.read) {
+        const items = await navigator.clipboard.read()
+        const imgs: File[] = []
+        let text = ''
+        for (const item of items) {
+          for (const type of item.types) {
+            if (type.startsWith('image/')) imgs.push(new File([await item.getType(type)], 'clipboard.png', { type }))
+            else if (type === 'text/plain' && !text) text = await (await item.getType(type)).text()
+          }
+        }
+        if (imgs.length > 0) { handleQrImages(imgs); return }
+        pasteText(text)
+      } else {
+        pasteText(await navigator.clipboard.readText())
+      }
+    } catch {
+      showToast('Izin clipboard ditolak. Tekan lama di kotak LPA lalu pilih Tempel', true)
+    }
+  }
+
   const removeLine = (idx: number) => setInput(input.split('\n').filter((_, i) => i !== idx).join('\n'))
   const lpaLines = input.split('\n').map((line, idx) => ({ idx, lpa: extractLPAsFromText(line)[0] })).filter((x) => x.lpa)
 
@@ -907,12 +943,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                       const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
                       if (imgs.length > 0) { e.preventDefault(); handleQrImages(imgs); return }
                       e.preventDefault()
-                      const pasted = e.clipboardData.getData('text')
-                      const found = extractLPAsFromText(pasted)
-                      if (found.length > 0) { addLpas(found, 'terdeteksi'); return }
-                      const add = unwrapCarddata(pasted)
-                      const prev = input.trim()
-                      setInput(prev ? prev + '\n' + add : add); setError('')
+                      pasteText(e.clipboardData.getData('text'))
                     }}
                     placeholder={'LPA:1$smdp.io$K2-33LG3J-Y9AJW\nLPA:1$smdp.io$K2-33LG3I-HYN5ZJ'}
                     style={{ background: t.inputBg, border: `1.5px solid ${error ? t.error : t.border}`, borderRadius: 14, padding: '14px 14px 14px 20px', color: t.text, fontFamily: MONO, fontSize: 11.5, resize: 'vertical', outline: 'none', width: '100%', lineHeight: 2, transition: 'border-color 0.2s' }}
@@ -948,18 +979,26 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                     ))}
                   </div>
                 )}
-                <div
-                  onClick={() => qrFilesRef.current?.click()}
-                  onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={(e) => { e.preventDefault(); setDragOver(false); handleQrImages(Array.from(e.dataTransfer.files)) }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: `1.5px dashed ${dragOver ? t.teal : t.border}`, background: dragOver ? t.tealDim : t.tealFaint, borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s' }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: t.tealDim, color: t.teal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Svg size={18}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></Svg>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{scanning ? 'Membaca QR dari gambar...' : 'Ambil LPA dari gambar QR'}</div>
-                    <div style={{ fontSize: 11, color: t.muted }}>Pilih banyak gambar sekaligus, seret ke sini, atau tempel (Ctrl+V) di kotak LPA</div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <HBtn type="button" onClick={pasteFromClipboard}
+                    style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px 16px', border: `1.5px solid ${t.teal}55`, background: t.tealDim, color: t.teal, borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+                    hover={{ borderColor: t.teal }}>
+                    <Svg size={15}><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2" /></Svg>
+                    Tempel
+                  </HBtn>
+                  <div
+                    onClick={() => qrFilesRef.current?.click()}
+                    onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={(e) => { e.preventDefault(); setDragOver(false); handleQrImages(Array.from(e.dataTransfer.files)) }}
+                    style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', border: `1.5px dashed ${dragOver ? t.teal : t.border}`, background: dragOver ? t.tealDim : t.tealFaint, borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s' }}>
+                    <div style={{ width: 30, height: 30, borderRadius: 8, background: t.tealDim, color: t.teal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Svg size={16}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></Svg>
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>{scanning ? 'Membaca QR...' : 'Gambar QR'}</div>
+                      <div style={{ fontSize: 10.5, color: t.muted }}>{COARSE ? 'Pilih banyak gambar' : 'Pilih banyak atau seret ke sini'}</div>
+                    </div>
                   </div>
                 </div>
                 <input ref={qrFilesRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
@@ -989,7 +1028,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                       </div>
                       <div>
                         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Upload logo toko</div>
-                        <div style={{ fontSize: 11, color: t.dim }}>PNG, JPG. Muncul di tengah QR code</div>
+                        <div style={{ fontSize: 11, color: t.dim }}>PNG, JPG. Muncul di tengah QR. Hanya tersimpan di perangkat ini</div>
                       </div>
                     </>
                   )}
@@ -1000,9 +1039,10 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <button type="button" onClick={() => setShowDomain((v) => !v)}
-                  style={{ background: showDomain ? t.tealDim : 'none', border: `1px solid ${showDomain ? t.teal + '44' : 'transparent'}`, padding: '6px 12px', borderRadius: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, width: 'fit-content' }}>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: showDomain ? t.teal : t.muted, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Domain share link</span>
-                  <Chevron open={showDomain} color={showDomain ? t.teal : t.dim} />
+                  style={{ width: '100%', background: showDomain ? t.tealDim : t.tealFaint, border: `1.5px solid ${showDomain ? t.teal + '66' : t.border}`, padding: '11px 14px', borderRadius: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', color: t.text }}>
+                  <span style={{ color: t.teal, display: 'flex' }}><Svg size={16}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18" /></Svg></span>
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>Domain share link <span style={{ fontWeight: 400, fontSize: 11, color: t.muted }}>opsional</span></span>
+                  <Chevron open={showDomain} color={t.teal} />
                 </button>
                 {showDomain && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, animation: 'fadeDown 0.2s ease' }}>
