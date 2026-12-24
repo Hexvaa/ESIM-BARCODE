@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import { supabase, type Profile } from './lib/supabase'
+import { readQrFromFile } from './lib/qrImage'
 import { DATA_OPTIONS, DURATION_OPTIONS, REGION_OPTIONS } from './lib/regions'
 
 // ── types ──────────────────────────────────────────────────────────────────
@@ -771,7 +772,8 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
   const [pkgData, setPkgData] = useState('')
   const [pkgDuration, setPkgDuration] = useState('')
   const [pkgRegion, setPkgRegion] = useState('')
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ msg: string; warn: boolean } | null>(null)
+  const inputRef = useRef('')
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const clock = useWibClock()
   const [logoUrl, setLogoUrl] = useState<string | null>(() => localStorage.getItem('esim_logo') || null)
@@ -779,6 +781,30 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
   const [customDomain, setCustomDomain] = useState<string>(() => localStorage.getItem('esim_domain') || '')
   const [showDomain, setShowDomain] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const qrFilesRef = useRef<HTMLInputElement>(null)
+  const [scanning, setScanning] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const [scanReport, setScanReport] = useState('')
+
+  // Read QR codes from many images and append every LPA found to the textarea.
+  const handleQrImages = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    if (images.length === 0) return
+    setScanning(true); setScanReport(''); setError('')
+    const found: string[] = []
+    let failed = 0
+    for (const f of images) {
+      try {
+        const text = await readQrFromFile(f)
+        const lpas = text ? extractLPAsFromText(text) : []
+        if (lpas.length > 0) found.push(...lpas)
+        else failed++
+      } catch { failed++ }
+    }
+    addLpas(found, 'dari gambar')
+    setScanReport(`${images.length} gambar dibaca: ${images.length - failed} berhasil${failed ? `, ${failed} tidak ada QR eSIM yang terbaca` : ''}`)
+    setScanning(false)
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -787,11 +813,34 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
     })
   }, [userId])
 
-  const showToast = (msg: string) => {
-    setToast(msg)
+  inputRef.current = input
+
+  const showToast = (msg: string, warn = false) => {
+    setToast({ msg, warn })
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), 1600)
+    toastTimer.current = setTimeout(() => setToast(null), warn ? 3200 : 1800)
   }
+
+  // Append new LPAs to the textarea, skipping ones already there, and report duplicates.
+  const addLpas = (found: string[], source: string) => {
+    const seen = new Set(extractLPAsFromText(inputRef.current).map((x) => x.toUpperCase()))
+    const fresh: string[] = []
+    let dupes = 0
+    for (const x of found) {
+      const k = x.toUpperCase()
+      if (seen.has(k)) dupes++
+      else { seen.add(k); fresh.push(x) }
+    }
+    if (fresh.length) {
+      const base = inputRef.current.trim()
+      setInput((base ? base + '\n' : '') + fresh.join('\n')); setError('')
+    }
+    if (dupes > 0) showToast(fresh.length ? `${dupes} duplikat dilewati, ${fresh.length} LPA ${source} ditambahkan` : `${dupes} LPA duplikat, sudah ada di daftar`, true)
+    else if (fresh.length) showToast(`${fresh.length} LPA ${source} ditambahkan`)
+  }
+
+  const removeLine = (idx: number) => setInput(input.split('\n').filter((_, i) => i !== idx).join('\n'))
+  const lpaLines = input.split('\n').map((line, idx) => ({ idx, lpa: extractLPAsFromText(line)[0] })).filter((x) => x.lpa)
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return
@@ -822,7 +871,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <ThemeToggle mode={themeMode} setMode={saveTheme} t={t} />
-            <span style={{ fontSize: 11, color: t.muted }}>@{username}</span>
+            <span className="hide-xs" style={{ fontSize: 11, color: t.muted }}>@{username}</span>
             <button onClick={onLogout} style={{ background: `${t.error}14`, border: `1px solid ${t.error}55`, borderRadius: 8, padding: '5px 10px', color: t.error, fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>Keluar</button>
           </div>
         </div>
@@ -855,25 +904,67 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                   <textarea value={input} rows={4}
                     onChange={(e) => { setInput(unwrapCarddata(e.target.value)); setError('') }}
                     onPaste={(e) => {
+                      const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
+                      if (imgs.length > 0) { e.preventDefault(); handleQrImages(imgs); return }
                       e.preventDefault()
                       const pasted = e.clipboardData.getData('text')
                       const found = extractLPAsFromText(pasted)
-                      const add = found.length > 0 ? found.join('\n') : unwrapCarddata(pasted)
+                      if (found.length > 0) { addLpas(found, 'terdeteksi'); return }
+                      const add = unwrapCarddata(pasted)
                       const prev = input.trim()
                       setInput(prev ? prev + '\n' + add : add); setError('')
-                      if (found.length > 0) showToast(`${found.length} LPA terdeteksi`)
                     }}
                     placeholder={'LPA:1$smdp.io$K2-33LG3J-Y9AJW\nLPA:1$smdp.io$K2-33LG3I-HYN5ZJ'}
                     style={{ background: t.inputBg, border: `1.5px solid ${error ? t.error : t.border}`, borderRadius: 14, padding: '14px 14px 14px 20px', color: t.text, fontFamily: MONO, fontSize: 11.5, resize: 'vertical', outline: 'none', width: '100%', lineHeight: 2, transition: 'border-color 0.2s' }}
                     onFocus={(e) => { e.currentTarget.style.borderColor = t.teal; e.currentTarget.style.boxShadow = `0 0 0 3px ${t.teal}22` }}
                     onBlur={(e) => { e.currentTarget.style.borderColor = error ? t.error : t.border; e.currentTarget.style.boxShadow = 'none' }} />
+                  {input && (
+                    <button type="button" title="Hapus semua" aria-label="Hapus semua LPA"
+                      onClick={() => { setInput(''); setError(''); setScanReport('') }}
+                      style={{ position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 8, border: `1px solid ${t.border}`, background: t.glass, color: t.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
+                      <Svg size={13} sw={2.6}><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></Svg>
+                    </button>
+                  )}
                   {toast && (
-                    <div style={{ position: 'absolute', bottom: 12, right: 12, display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: t.glass, border: `1.5px solid ${t.teal}88`, borderRadius: 999, color: t.teal, backdropFilter: 'blur(12px)', pointerEvents: 'none', animation: 'toastPop 0.2s ease', whiteSpace: 'nowrap' }}>
-                      <CheckIcon size={11} /><span style={{ fontSize: 11, fontWeight: 700 }}>{toast}</span>
+                    <div style={{ position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)', zIndex: 20, display: 'flex', alignItems: 'center', gap: 8, padding: '9px 16px', background: toast.warn ? '#b45309' : t.tealGrad, color: toast.warn ? '#fff' : t.onTeal, borderRadius: 999, boxShadow: '0 8px 24px rgba(0,0,0,0.28)', pointerEvents: 'none', animation: 'toastPop 0.2s ease', whiteSpace: 'nowrap', maxWidth: '94%' }}>
+                      {toast.warn ? <Svg size={14} sw={2.6}><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></Svg> : <CheckIcon size={13} />}
+                      <span style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>{toast.msg}</span>
                     </div>
                   )}
                 </div>
                 {error && <span style={{ fontSize: 12, color: t.error }}>{error}</span>}
+                {lpaLines.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 170, overflowY: 'auto', padding: 8, border: `1px solid ${t.border}`, borderRadius: 12, background: t.tealFaint }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: t.muted, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '0 4px 2px' }}>{lpaLines.length} LPA siap dibuat</span>
+                    {lpaLines.map(({ idx, lpa }, n) => (
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px 5px 10px', background: t.inputBg, border: `1px solid ${t.borderSub}`, borderRadius: 8 }}>
+                        <span style={{ fontSize: 10.5, fontWeight: 700, color: t.teal, minWidth: 18 }}>{n + 1}</span>
+                        <span style={{ flex: 1, minWidth: 0, fontFamily: MONO, fontSize: 11, color: t.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lpa}</span>
+                        <button type="button" title="Hapus LPA ini" aria-label={`Hapus LPA ${n + 1}`} onClick={() => removeLine(idx)}
+                          style={{ width: 22, height: 22, borderRadius: 6, border: 'none', background: 'transparent', color: t.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
+                          <Svg size={12} sw={2.6}><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></Svg>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div
+                  onClick={() => qrFilesRef.current?.click()}
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragOver(false); handleQrImages(Array.from(e.dataTransfer.files)) }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: `1.5px dashed ${dragOver ? t.teal : t.border}`, background: dragOver ? t.tealDim : t.tealFaint, borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s' }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: t.tealDim, color: t.teal, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Svg size={18}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></Svg>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{scanning ? 'Membaca QR dari gambar...' : 'Ambil LPA dari gambar QR'}</div>
+                    <div style={{ fontSize: 11, color: t.muted }}>Pilih banyak gambar sekaligus, seret ke sini, atau tempel (Ctrl+V) di kotak LPA</div>
+                  </div>
+                </div>
+                <input ref={qrFilesRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+                  onChange={(e) => { handleQrImages(Array.from(e.target.files || [])); e.target.value = '' }} />
+                {scanReport && <span style={{ fontSize: 11.5, color: t.muted }}>{scanReport}</span>}
               </div>
 
               <PackageSelector data={pkgData} setData={setPkgData} duration={pkgDuration} setDuration={setPkgDuration} region={pkgRegion} setRegion={setPkgRegion} t={t} />
