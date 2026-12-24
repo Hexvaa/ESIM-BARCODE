@@ -817,6 +817,8 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
   const [logoShareUrl, setLogoShareUrl] = useState<string>(() => localStorage.getItem('esim_logo_url') || '')
   const [customDomain, setCustomDomain] = useState<string>(() => localStorage.getItem('esim_domain') || '')
   const [showDomain, setShowDomain] = useState(false)
+  const [showLogo, setShowLogo] = useState(() => localStorage.getItem('esim_show_logo') === '1')
+  const toggleLogo = () => setShowLogo((v) => { localStorage.setItem('esim_show_logo', v ? '0' : '1'); return !v })
   const fileRef = useRef<HTMLInputElement>(null)
   const qrFilesRef = useRef<HTMLInputElement>(null)
   const [scanning, setScanning] = useState(false)
@@ -1043,7 +1045,16 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
               <PackageSelector data={pkgData} setData={setPkgData} duration={pkgDuration} setDuration={setPkgDuration} region={pkgRegion} setRegion={setPkgRegion} t={t} />
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <label style={labelStyle(t)}>Logo QR <span style={{ color: t.dim, fontWeight: 400, textTransform: 'none', letterSpacing: 0, fontSize: 10 }}>opsional · tersimpan otomatis</span></label>
+                <button type="button" onClick={toggleLogo} aria-expanded={showLogo}
+                  style={{ width: '100%', background: showLogo ? t.tealDim : t.tealFaint, border: `1.5px solid ${showLogo ? t.teal + '66' : t.border}`, padding: '10px 14px', borderRadius: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', color: t.text }}>
+                  {logoUrl
+                    ? <img src={logoUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain', borderRadius: 5, background: '#fff', flexShrink: 0 }} />
+                    : <span style={{ color: t.teal, display: 'flex' }}><Svg size={16}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5L5 21" /></Svg></span>}
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>Logo QR <span style={{ fontWeight: 400, fontSize: 11, color: t.muted }}>{logoUrl ? 'terpasang' : 'opsional'}</span></span>
+                  <span style={{ fontSize: 11, color: t.teal, fontWeight: 600 }}>{showLogo ? 'Sembunyikan' : 'Tampilkan'}</span>
+                  <Chevron open={showLogo} color={t.teal} />
+                </button>
+                {showLogo && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, animation: 'fadeDown 0.2s ease' }}>
                 <HBtn onClick={() => fileRef.current?.click()} type="button"
                   style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 16px', background: t.inputBg, border: `1.5px dashed ${t.border}`, borderRadius: 14, cursor: 'pointer', textAlign: 'left', color: t.text, transition: 'all 0.2s' }}
                   hover={{ borderColor: t.teal, background: t.tealFaint }}>
@@ -1069,6 +1080,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                 </HBtn>
                 <input ref={fileRef} type="file" accept="image/*" onChange={handleLogoUpload} style={{ display: 'none' }} />
                 <LogoLinkSaver logoShareUrl={logoShareUrl} setLogoShareUrl={setLogoShareUrl} setLogoUrl={setLogoUrl} userId={userId} t={t} />
+                </div>}
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
