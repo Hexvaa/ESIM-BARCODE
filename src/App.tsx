@@ -853,7 +853,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <ThemeToggle mode={themeMode} setMode={saveTheme} t={t} />
-            <span style={{ fontSize: 11, color: t.muted }}>@{username}</span>
+            <span className="hide-xs" style={{ fontSize: 11, color: t.muted }}>@{username}</span>
             <button onClick={onLogout} style={{ background: `${t.error}14`, border: `1px solid ${t.error}55`, borderRadius: 8, padding: '5px 10px', color: t.error, fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>Keluar</button>
           </div>
         </div>
