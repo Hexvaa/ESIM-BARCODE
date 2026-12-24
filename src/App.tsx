@@ -229,6 +229,19 @@ function HBtn({ style, hover, children, ...rest }: { style: React.CSSProperties;
   )
 }
 
+// True on phone-width screens (CSS media queries cannot drive inline styles).
+function usePhone() {
+  const q = '(max-width: 640px)'
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const on = () => setPhone(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return phone
+}
+
 function Title({ t, size = 28 }: { t: Theme; size?: number }) {
   return (
     <h1 style={{ fontFamily: HEAD, fontWeight: 700, fontSize: size, lineHeight: 1.3, letterSpacing: '0', margin: 0, paddingBottom: 2, color: t.text }}>
@@ -284,23 +297,23 @@ function CopyButton({ text, t }: { text: string; t: Theme }) {
   )
 }
 
-function CopyAllButton({ esim, t }: { esim: ESim; t: Theme }) {
+function CopyAllButton({ esim, t, compact }: { esim: ESim; t: Theme; compact?: boolean }) {
   const [copied, setCopied] = useState(false)
   return (
     <HBtn onClick={() => { copyText(`SM-DP+ SERVER : ${esim.smdp}\nKODE AKTIVASI : ${esim.activationCode}`); setCopied(true); setTimeout(() => setCopied(false), 1200) }}
-      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, background: copied ? t.teal : t.tealDim, border: `1.5px solid ${copied ? t.teal : t.teal + '55'}`, borderRadius: 12, color: copied ? t.onTeal : t.teal, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}
+      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: compact ? 9 : 12, background: copied ? t.teal : t.tealDim, border: `1.5px solid ${copied ? t.teal : t.teal + '55'}`, borderRadius: 12, color: copied ? t.onTeal : t.teal, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}
       hover={{ borderColor: t.teal }}>
       {copied ? <><CheckIcon />Semua detail tersalin</> : <><CopyIcon />Salin Semua Detail</>}
     </HBtn>
   )
 }
 
-function InfoRow({ label, value, t }: { label: string; value: string; t: Theme }) {
+function InfoRow({ label, value, t, compact }: { label: string; value: string; t: Theme; compact?: boolean }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 3 : 6 }}>
       <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: t.muted, paddingLeft: 2 }}>{label}</span>
       <div style={{ display: 'flex', alignItems: 'center', background: t.inputBg, borderRadius: 12, border: `1px solid ${t.borderSub}`, overflow: 'hidden' }}>
-        <span style={{ fontFamily: MONO, fontSize: 12.5, color: t.text, wordBreak: 'break-all', flex: 1, padding: '10px 12px', lineHeight: 1.4 }}>{value}</span>
+        <span style={{ fontFamily: MONO, fontSize: compact ? 11.5 : 12.5, color: t.text, wordBreak: 'break-all', flex: 1, padding: compact ? '7px 10px' : '10px 12px', lineHeight: 1.35 }}>{value}</span>
         <CopyButton text={value} t={t} />
       </div>
     </div>
@@ -314,21 +327,21 @@ const AndroidIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a.95.95 0 01-.95.95.95.95 0 01-.95-.95.95.95 0 01.95-.95.95.95 0 01.95.95m-9.096 0a.95.95 0 01-.95.95.95.95 0 01-.95-.95.95.95 0 01.95-.95.95.95 0 01.95.95M17.78 10l1.745-3.022a.363.363 0 00-.133-.496.364.364 0 00-.496.133L17.1 9.67A10.81 10.81 0 0012 8.545c-1.832 0-3.56.455-5.1 1.124L5.104 6.615a.363.363 0 00-.496-.133.363.363 0 00-.133.496L6.22 10C3.845 11.348 2.25 13.788 2 16.636h20c-.25-2.848-1.845-5.288-4.22-6.636" /></svg>
 )
 
-function InstallButton({ platform, url, isIos, t }: { platform: string; url: string; isIos: boolean; t: Theme }) {
+function InstallButton({ platform, url, isIos, t, compact }: { platform: string; url: string; isIos: boolean; t: Theme; compact?: boolean }) {
   const [hov, setHov] = useState(false)
   return (
     <a href={url} target="_blank" rel="noopener noreferrer"
       onClick={(e) => { e.preventDefault(); window.open(url, '_blank', 'noopener,noreferrer') }}
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', background: hov ? t.tealDim : t.tealFaint, border: `1.5px solid ${hov ? t.teal + '88' : t.teal + '33'}`, borderRadius: 14, textDecoration: 'none', color: t.text, transition: 'all 0.2s', cursor: 'pointer' }}>
-      <div style={{ width: 40, height: 40, borderRadius: 10, background: t.tealDim, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: t.teal }}>
+      style={{ display: 'flex', alignItems: 'center', gap: compact ? 9 : 14, flex: compact ? 1 : undefined, minWidth: 0, padding: compact ? '8px 10px' : '12px 16px', background: hov ? t.tealDim : t.tealFaint, border: `1.5px solid ${hov ? t.teal + '88' : t.teal + '33'}`, borderRadius: 14, textDecoration: 'none', color: t.text, transition: 'all 0.2s', cursor: 'pointer' }}>
+      <div style={{ width: compact ? 30 : 40, height: compact ? 30 : 40, borderRadius: 10, background: t.tealDim, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: t.teal }}>
         {isIos ? <AppleIcon /> : <AndroidIcon />}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={{ fontSize: 10.5, color: t.muted, fontWeight: 500 }}>Pasang langsung di</span>
-        <span style={{ fontSize: 14, fontWeight: 700 }}>{platform}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <span style={{ fontSize: compact ? 9.5 : 10.5, color: t.muted, fontWeight: 500 }}>Pasang di</span>
+        <span style={{ fontSize: compact ? 13 : 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{platform}</span>
       </div>
-      <span style={{ marginLeft: 'auto', color: t.teal, display: 'flex' }}><Svg size={16} sw={2.5}><path d="M5 12h14M12 5l7 7-7 7" /></Svg></span>
+      {!compact && <span style={{ marginLeft: 'auto', color: t.teal, display: 'flex' }}><Svg size={16} sw={2.5}><path d="M5 12h14M12 5l7 7-7 7" /></Svg></span>}
     </a>
   )
 }
@@ -382,6 +395,8 @@ function ESIMCard({ esim, logoUrl, index, t, customDomain, userId, logoShareUrl,
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'done'>('idle')
   const [linkCopied, setLinkCopied] = useState(false)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const phone = usePhone()
+  const [panel, setPanel] = useState<'steps' | 'devices' | null>(null)
 
   const handleCopyLink = () => {
     copyText(buildShareUrl(esim.lpa, customDomain, { data: pkgData, duration: pkgDuration, region: pkgRegion }, userId, logoShareUrl))
@@ -425,35 +440,68 @@ function ESIMCard({ esim, logoUrl, index, t, customDomain, userId, logoShareUrl,
   const flag = pkgRegion ? getFlagImg(pkgRegion) : null
   const valStyle: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: t.text, lineHeight: 1.2 }
 
+  const stepsContent = (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {[
+              'Pastikan perangkat kamu support eSIM dan tidak di-lock carrier.',
+              'Buka Pengaturan → Seluler / Mobile Data → Tambah Paket Data.',
+              'Pilih "Scan QR Code" lalu scan barcode di atas, atau klik tombol Install langsung.',
+              'Ikuti instruksi di layar. eSIM akan aktif dalam beberapa menit.',
+              'Aktifkan roaming data jika dibutuhkan di pengaturan SIM.',
+            ].map((text, i) => (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                <div style={{ flexShrink: 0, width: 24, height: 24, borderRadius: '50%', background: t.tealDim, border: `1px solid ${t.teal}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: t.teal }}>{i + 1}</div>
+                <span style={{ fontSize: 12.5, color: t.muted, lineHeight: 1.6, paddingTop: 3 }}>{text}</span>
+              </div>
+            ))}
+          </div>
+  )
+  const devicesContent = (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {[
+              ['iPhone', 'iPhone XS, XS Max, XR · iPhone 11 series · iPhone 12 series · iPhone 13 series · iPhone 14 series · iPhone 15 series · iPhone 16 series'],
+              ['Android', 'Samsung Galaxy S20+ ke atas · Google Pixel 3 ke atas · Huawei P40 series · Oppo Find X3+ · Sony Xperia 10 III+ · dan perangkat Android lain yang support eSIM'],
+            ].map(([h, body]) => (
+              <div key={h}>
+                <div style={{ ...labelStyle(t), fontSize: 11, marginBottom: 6 }}>{h}</div>
+                <div style={{ fontSize: 12, color: t.muted, lineHeight: 1.8 }}>{body}</div>
+              </div>
+            ))}
+            <div style={{ fontSize: 11.5, color: t.dim, lineHeight: 1.6, borderTop: `1px solid ${t.border}`, paddingTop: 10 }}>
+              Perangkat harus unlocked (tidak terkunci ke satu operator). Verifikasi kompatibilitas di website operator sebelum aktivasi.
+            </div>
+          </div>
+  )
+
   return (
     <div style={{ ...glass(t), borderRadius: 24, overflow: 'hidden' }}>
       <div style={{ height: 3, background: t.tealGrad }} />
 
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '30px 28px 22px', background: t.tealFaint }}>
-        <div ref={canvasRef} style={{ background: '#fff', borderRadius: 18, padding: 14, boxShadow: `0 0 0 2px ${t.teal}55, 0 12px 32px rgba(0,0,0,${t.isDark ? 0.35 : 0.1})`, position: 'relative', display: 'inline-block' }}>
-          <QRCodeCanvas value={esim.lpa} size={180} level="H" />
+      <div style={{ display: 'flex', justifyContent: 'center', padding: phone ? '14px 20px 12px' : '30px 28px 22px', background: t.tealFaint }}>
+        <div ref={canvasRef} style={{ background: '#fff', borderRadius: 18, padding: phone ? 10 : 14, boxShadow: `0 0 0 2px ${t.teal}55, 0 12px 32px rgba(0,0,0,${t.isDark ? 0.35 : 0.1})`, position: 'relative', display: 'inline-block' }}>
+          <QRCodeCanvas value={esim.lpa} size={phone ? 144 : 180} level="H" />
           {logoUrl && (
-            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 52, height: 52, borderRadius: '50%', background: '#fff', boxShadow: '0 0 0 3px #fff, 0 2px 12px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', pointerEvents: 'none' }}>
-              <img src={logoUrl} alt="logo" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: '50%' }} />
+            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: phone ? 42 : 52, height: phone ? 42 : 52, borderRadius: '50%', background: '#fff', boxShadow: '0 0 0 3px #fff, 0 2px 12px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', pointerEvents: 'none' }}>
+              <img src={logoUrl} alt="logo" style={{ width: phone ? 35 : 44, height: phone ? 35 : 44, objectFit: 'cover', borderRadius: '50%' }} />
             </div>
           )}
         </div>
       </div>
 
-      <div style={{ padding: '16px 24px 0' }}>
+      <div style={{ padding: phone ? '12px 18px 0' : '16px 24px 0' }}>
         <HBtn onClick={handleCopyLink}
-          style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, background: linkCopied ? t.teal : t.tealGrad, border: 'none', borderRadius: 12, color: t.onTeal, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}
+          style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: phone ? 10 : 12, background: linkCopied ? t.teal : t.tealGrad, border: 'none', borderRadius: 12, color: t.onTeal, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}
           hover={{ filter: 'brightness(1.06)' }}>
           {linkCopied ? <><CheckIcon />Link tersalin</> : <><Svg size={14} sw={2.5}><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" /></Svg>Salin Link eSIM ini</>}
         </HBtn>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, padding: '10px 24px 0' }}>
+      <div style={{ display: 'flex', gap: 8, padding: phone ? '8px 18px 0' : '10px 24px 0' }}>
         <ActionBtn t={t} label="Download" onClick={handleDownload} icon={<Svg size={13} sw={2.5}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" /></Svg>} />
         <ActionBtn t={t} label={copyStatus === 'done' ? 'Tersalin' : copyStatus === 'copying' ? '...' : 'Copy Gambar'} onClick={handleCopyImage} icon={copyStatus === 'done' ? <CheckIcon size={13} /> : <CopyIcon size={13} />} />
       </div>
 
-      <div style={{ padding: '18px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: phone ? '12px 18px 16px' : '18px 24px 24px', display: 'flex', flexDirection: 'column', gap: phone ? 9 : 14 }}>
         {(pkgData || pkgDuration || pkgRegion) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
             {pkgData && <PkgChip label="Kuota" t={t}><span style={valStyle}>{pkgData}</span></PkgChip>}
@@ -469,55 +517,40 @@ function ESIMCard({ esim, logoUrl, index, t, customDomain, userId, logoShareUrl,
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <InfoRow label="SM-DP+ Server" value={esim.smdp} t={t} />
-          <InfoRow label="Kode Aktivasi" value={esim.activationCode} t={t} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: phone ? 7 : 10 }}>
+          <InfoRow label="SM-DP+ Server" value={esim.smdp} t={t} compact={phone} />
+          <InfoRow label="Kode Aktivasi" value={esim.activationCode} t={t} compact={phone} />
         </div>
-        <CopyAllButton esim={esim} t={t} />
+        <CopyAllButton esim={esim} t={t} compact={phone} />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ flex: 1, height: 1, background: t.border }} />
           <span style={{ fontSize: 11, color: t.dim, fontWeight: 500 }}>atau pasang tanpa scan</span>
           <div style={{ flex: 1, height: 1, background: t.border }} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <InstallButton platform="iPhone / iPad" url={esim.iosUrl} isIos t={t} />
-          <InstallButton platform="Android" url={esim.androidUrl} isIos={false} t={t} />
+        <div style={{ display: 'flex', flexDirection: phone ? 'row' : 'column', gap: 8 }}>
+          <InstallButton platform={phone ? 'iPhone' : 'iPhone / iPad'} url={esim.iosUrl} isIos t={t} compact={phone} />
+          <InstallButton platform="Android" url={esim.androidUrl} isIos={false} t={t} compact={phone} />
         </div>
 
-        <ExpandSection title="Cara Aktivasi eSIM" t={t}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {[
-              'Pastikan perangkat kamu support eSIM dan tidak di-lock carrier.',
-              'Buka Pengaturan → Seluler / Mobile Data → Tambah Paket Data.',
-              'Pilih "Scan QR Code" lalu scan barcode di atas, atau klik tombol Install langsung.',
-              'Ikuti instruksi di layar. eSIM akan aktif dalam beberapa menit.',
-              'Aktifkan roaming data jika dibutuhkan di pengaturan SIM.',
-            ].map((text, i) => (
-              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div style={{ flexShrink: 0, width: 24, height: 24, borderRadius: '50%', background: t.tealDim, border: `1px solid ${t.teal}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: t.teal }}>{i + 1}</div>
-                <span style={{ fontSize: 12.5, color: t.muted, lineHeight: 1.6, paddingTop: 3 }}>{text}</span>
-              </div>
-            ))}
-          </div>
-        </ExpandSection>
-
-        <ExpandSection title="Perangkat Kompatibel" t={t}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {[
-              ['iPhone', 'iPhone XS, XS Max, XR · iPhone 11 series · iPhone 12 series · iPhone 13 series · iPhone 14 series · iPhone 15 series · iPhone 16 series'],
-              ['Android', 'Samsung Galaxy S20+ ke atas · Google Pixel 3 ke atas · Huawei P40 series · Oppo Find X3+ · Sony Xperia 10 III+ · dan perangkat Android lain yang support eSIM'],
-            ].map(([h, body]) => (
-              <div key={h}>
-                <div style={{ ...labelStyle(t), fontSize: 11, marginBottom: 6 }}>{h}</div>
-                <div style={{ fontSize: 12, color: t.muted, lineHeight: 1.8 }}>{body}</div>
-              </div>
-            ))}
-            <div style={{ fontSize: 11.5, color: t.dim, lineHeight: 1.6, borderTop: `1px solid ${t.border}`, paddingTop: 10 }}>
-              Perangkat harus unlocked (tidak terkunci ke satu operator). Verifikasi kompatibilitas di website operator sebelum aktivasi.
+        {phone ? (
+          <>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {([['steps', 'Cara Aktivasi'], ['devices', 'Perangkat']] as const).map(([k, label]) => (
+                <button key={k} onClick={() => setPanel((v) => (v === k ? null : k))}
+                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '9px 8px', background: panel === k ? t.tealDim : t.tealFaint, border: `1px solid ${panel === k ? t.teal + '55' : t.borderSub}`, borderRadius: 12, color: t.text, fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
+                  {label}<Chevron open={panel === k} color={t.teal} />
+                </button>
+              ))}
             </div>
-          </div>
-        </ExpandSection>
+            {panel && <div style={{ border: `1px solid ${t.borderSub}`, borderRadius: 12, background: t.tealFaint, padding: 12, maxHeight: 230, overflowY: 'auto', animation: 'fadeDown 0.2s ease' }}>{panel === 'steps' ? stepsContent : devicesContent}</div>}
+          </>
+        ) : (
+          <>
+            <ExpandSection title="Cara Aktivasi eSIM" t={t}>{stepsContent}</ExpandSection>
+            <ExpandSection title="Perangkat Kompatibel" t={t}>{devicesContent}</ExpandSection>
+          </>
+        )}
       </div>
     </div>
   )
@@ -784,6 +817,8 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
   const [logoShareUrl, setLogoShareUrl] = useState<string>(() => localStorage.getItem('esim_logo_url') || '')
   const [customDomain, setCustomDomain] = useState<string>(() => localStorage.getItem('esim_domain') || '')
   const [showDomain, setShowDomain] = useState(false)
+  const [showLogo, setShowLogo] = useState(() => localStorage.getItem('esim_show_logo') === '1')
+  const toggleLogo = () => setShowLogo((v) => { localStorage.setItem('esim_show_logo', v ? '0' : '1'); return !v })
   const fileRef = useRef<HTMLInputElement>(null)
   const qrFilesRef = useRef<HTMLInputElement>(null)
   const [scanning, setScanning] = useState(false)
@@ -893,12 +928,13 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
   }
   const handleReset = () => { setEsims([]); setInput(''); setError(''); setSkipped(0); setActiveIndex(0) }
   const isResult = esims.length > 0
+  const phone = usePhone()
   const saveTheme = (m: ThemeMode) => { setThemeMode(m); localStorage.setItem('esim_theme', m) }
 
   const navBtn = (disabled: boolean): React.CSSProperties => ({ flex: 1, padding: 10, background: 'transparent', border: `1px solid ${t.border}`, borderRadius: 12, color: disabled ? t.dim : t.muted, fontSize: 13, cursor: disabled ? 'not-allowed' : 'pointer' })
 
   return (
-    <Page t={t} pad={`${isAdmin ? 124 : 84}px 16px 32px`}>
+    <Page t={t} pad={isResult && phone ? `${isAdmin ? 100 : 62}px 12px 10px` : `${isAdmin ? 124 : 84}px 16px 32px`}>
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 20, background: t.isDark ? 'rgba(10,15,13,0.8)' : 'rgba(238,246,244,0.8)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderBottom: `1px solid ${t.glassBorder}` }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -920,8 +956,8 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
       </div>
 
       <div style={{ width: '100%', maxWidth: 460 }}>
-        <div style={{ textAlign: 'center', marginBottom: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-          <Title t={t} size={isResult ? 26 : 30} />
+        <div style={{ textAlign: 'center', marginBottom: isResult && phone ? 10 : 20, display: 'flex', flexDirection: isResult && phone ? 'row' : 'column', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <Title t={t} size={isResult ? (phone ? 21 : 26) : 30} />
           <ClockPill clock={clock} t={t} />
           {!isResult && <p style={{ fontSize: 13, color: t.muted, margin: 0 }}>Satu atau banyak sekaligus, satu LPA per baris</p>}
           {skipped > 0 && <p style={{ fontSize: 12, color: t.muted, margin: 0 }}>{skipped} baris dilewati</p>}
@@ -1009,7 +1045,16 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
               <PackageSelector data={pkgData} setData={setPkgData} duration={pkgDuration} setDuration={setPkgDuration} region={pkgRegion} setRegion={setPkgRegion} t={t} />
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <label style={labelStyle(t)}>Logo QR <span style={{ color: t.dim, fontWeight: 400, textTransform: 'none', letterSpacing: 0, fontSize: 10 }}>opsional · tersimpan otomatis</span></label>
+                <button type="button" onClick={toggleLogo} aria-expanded={showLogo}
+                  style={{ width: '100%', background: showLogo ? t.tealDim : t.tealFaint, border: `1.5px solid ${showLogo ? t.teal + '66' : t.border}`, padding: '10px 14px', borderRadius: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', color: t.text }}>
+                  {logoUrl
+                    ? <img src={logoUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain', borderRadius: 5, background: '#fff', flexShrink: 0 }} />
+                    : <span style={{ color: t.teal, display: 'flex' }}><Svg size={16}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5L5 21" /></Svg></span>}
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>Logo QR <span style={{ fontWeight: 400, fontSize: 11, color: t.muted }}>{logoUrl ? 'terpasang' : 'opsional'}</span></span>
+                  <span style={{ fontSize: 11, color: t.teal, fontWeight: 600 }}>{showLogo ? 'Sembunyikan' : 'Tampilkan'}</span>
+                  <Chevron open={showLogo} color={t.teal} />
+                </button>
+                {showLogo && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, animation: 'fadeDown 0.2s ease' }}>
                 <HBtn onClick={() => fileRef.current?.click()} type="button"
                   style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 16px', background: t.inputBg, border: `1.5px dashed ${t.border}`, borderRadius: 14, cursor: 'pointer', textAlign: 'left', color: t.text, transition: 'all 0.2s' }}
                   hover={{ borderColor: t.teal, background: t.tealFaint }}>
@@ -1035,6 +1080,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                 </HBtn>
                 <input ref={fileRef} type="file" accept="image/*" onChange={handleLogoUpload} style={{ display: 'none' }} />
                 <LogoLinkSaver logoShareUrl={logoShareUrl} setLogoShareUrl={setLogoShareUrl} setLogoUrl={setLogoUrl} userId={userId} t={t} />
+                </div>}
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1076,7 +1122,7 @@ function LPAInputView({ t, themeMode, setThemeMode, onLogout, username, userId, 
                 })}
               </div>
             )}
-            <button onClick={handleReset} style={{ ...navBtn(false), width: '100%', marginTop: 10 }}>← Input eSIM baru</button>
+            <button onClick={handleReset} style={{ ...navBtn(false), width: '100%', marginTop: phone ? 8 : 10, padding: phone ? 8 : 10 }}>← Input eSIM baru</button>
           </>
         )}
       </div>
@@ -1184,6 +1230,7 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const clock = useWibClock()
+  const phone = usePhone()
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -1238,11 +1285,11 @@ export default function App() {
 
   // Link publik (ada LPA di URL)
   return (
-    <Page t={t}>
-      <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 10 }}><ThemeToggle mode={themeMode} setMode={saveTheme} t={t} /></div>
-      <div style={{ width: '100%', maxWidth: 460, paddingTop: 24 }}>
-        <div style={{ textAlign: 'center', marginBottom: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-          <Title t={t} size={30} />
+    <Page t={t} pad={phone ? '8px 12px 10px' : undefined}>
+      <div style={{ position: 'fixed', top: phone ? 8 : 16, right: phone ? 10 : 16, zIndex: 10 }}><ThemeToggle mode={themeMode} setMode={saveTheme} t={t} /></div>
+      <div style={{ width: '100%', maxWidth: 460, paddingTop: phone ? 36 : 24 }}>
+        <div style={{ textAlign: 'center', marginBottom: phone ? 10 : 22, display: 'flex', flexDirection: phone ? 'row' : 'column', justifyContent: 'center', alignItems: 'center', gap: phone ? 10 : 10, flexWrap: 'wrap' }}>
+          <Title t={t} size={phone ? 21 : 30} />
           <ClockPill clock={clock} t={t} />
         </div>
         {esims.length > 0 ? (
@@ -1251,10 +1298,10 @@ export default function App() {
           <div style={{ ...glass(t), borderRadius: 24, padding: 28, textAlign: 'center', color: t.muted, fontSize: 13, lineHeight: 1.7 }}>Link eSIM tidak valid. Minta link baru ke penjual kamu.</div>
         )}
         <button onClick={() => (profile ? (window.location.href = window.location.pathname) : setShowLogin(true))}
-          style={{ width: '100%', marginTop: 12, padding: 10, background: 'transparent', border: `1px solid ${t.border}`, borderRadius: 12, color: t.muted, fontSize: 13, cursor: 'pointer' }}>
+          style={{ width: '100%', marginTop: phone ? 8 : 12, padding: phone ? 8 : 10, background: 'transparent', border: `1px solid ${t.border}`, borderRadius: 12, color: t.muted, fontSize: 13, cursor: 'pointer' }}>
           ← Input eSIM baru
         </button>
-        <p style={{ textAlign: 'center', fontSize: 12, color: t.dim, marginTop: 16 }}>eSIM hanya bisa digunakan sekali. Jangan bagikan ke orang lain.</p>
+        <p style={{ textAlign: 'center', fontSize: phone ? 10.5 : 12, color: t.dim, marginTop: phone ? 8 : 16, marginBottom: 0 }}>eSIM hanya bisa digunakan sekali. Jangan bagikan ke orang lain.</p>
       </div>
     </Page>
   )
