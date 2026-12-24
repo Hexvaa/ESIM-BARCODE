@@ -122,7 +122,7 @@ function getPkgFromUrl() {
   const t = qs().get('t') || ''
   const r = qs().get('r') || ''
   return {
-    data: d ? (d.includes('GB') ? d : d + 'GB') : '',
+    data: d ? (/(GB|MB)$/i.test(d) ? d : d + 'GB') : '',
     duration: t ? (t.toLowerCase().includes('hari') ? t : t + ' Hari') : '',
     region: r ? codeToRegion(r) : '',
   }
